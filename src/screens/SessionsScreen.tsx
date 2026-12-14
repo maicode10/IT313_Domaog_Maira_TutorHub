@@ -1,0 +1,106 @@
+import { useCallback, useMemo, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import FilterChip from '@/components/FilterChip';
+import SessionCard from '@/components/SessionCard';
+import { SESSIONS } from '@/data/sessions';
+import type { TabScreenProps } from '@/navigation/types';
+import { colors } from '@/theme/colors';
+import { CATEGORIES, type CategoryFilter, type TutorSession } from '@/types/tutoring';
+import { filterSessions } from '@/utils/filterSessions';
+
+export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'>) {
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<CategoryFilter>('All');
+
+  const filtered = useMemo(() => filterSessions(SESSIONS, query, category), [query, category]);
+
+  const openSession = useCallback(
+    (sessionId: number) => navigation.navigate('SessionDetails', { sessionId }),
+    [navigation],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: TutorSession }) => (
+      <SessionCard session={item} booked={false} onPress={openSession} />
+    ),
+    [openSession],
+  );
+
+  const isFiltering = query !== '' || category !== 'All';
+  const clear = () => {
+    setQuery('');
+    setCategory('All');
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.searchRow}>
+        <TextInput
+          accessibilityLabel="Search sessions"
+          placeholder="Search subject or tutor"
+          placeholderTextColor={colors.muted}
+          value={query}
+          onChangeText={setQuery}
+          style={styles.search}
+          autoCorrect={false}
+        />
+        {isFiltering && (
+          <Pressable accessibilityRole="button" onPress={clear} style={styles.clear}>
+            <Text style={styles.clearText}>Clear</Text>
+          </Pressable>
+        )}
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+        style={styles.chipBar}
+      >
+        {CATEGORIES.map((c) => (
+          <FilterChip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+        ))}
+      </ScrollView>
+
+      <FlatList
+        data={filtered}
+        keyExtractor={(item) => String(item.id)}
+        renderItem={renderItem}
+        ListHeaderComponent={
+          <Text style={styles.count}>
+            {filtered.length} {filtered.length === 1 ? 'session' : 'sessions'}
+          </Text>
+        }
+        ListEmptyComponent={<Text style={styles.empty}>No sessions match your search.</Text>}
+        refreshing={false}
+        onRefresh={() => {}}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.listContent}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: colors.background },
+  searchRow: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 8, gap: 8 },
+  search: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 15,
+    color: colors.text,
+  },
+  clear: { paddingHorizontal: 10, paddingVertical: 8 },
+  clearText: { color: colors.primary, fontWeight: '700' },
+  chipBar: { flexGrow: 0 },
+  chips: { paddingHorizontal: 16, gap: 8, paddingBottom: 8 },
+  count: { marginHorizontal: 16, marginVertical: 8, color: colors.muted, fontWeight: '600' },
+  empty: { textAlign: 'center', marginTop: 40, color: colors.muted, fontSize: 15 },
+  listContent: { paddingBottom: 24 },
+});
