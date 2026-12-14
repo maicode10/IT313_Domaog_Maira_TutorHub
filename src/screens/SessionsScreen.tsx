@@ -1,19 +1,37 @@
-import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import FilterChip from '@/components/FilterChip';
 import SessionCard from '@/components/SessionCard';
-import { SESSIONS } from '@/data/sessions';
+import { useSessions } from '@/hooks/useSessions';
 import type { TabScreenProps } from '@/navigation/types';
+import { useFilterStore } from '@/store/useFilterStore';
 import { colors } from '@/theme/colors';
-import { CATEGORIES, type CategoryFilter, type TutorSession } from '@/types/tutoring';
+import { CATEGORIES, type TutorSession } from '@/types/tutoring';
 import { filterSessions } from '@/utils/filterSessions';
 
 export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'>) {
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<CategoryFilter>('All');
+  const { data: sessions, isLoading } = useSessions();
 
-  const filtered = useMemo(() => filterSessions(SESSIONS, query, category), [query, category]);
+  const query = useFilterStore((s) => s.query);
+  const category = useFilterStore((s) => s.category);
+  const setQuery = useFilterStore((s) => s.setQuery);
+  const setCategory = useFilterStore((s) => s.setCategory);
+  const clear = useFilterStore((s) => s.clear);
+
+  const filtered = useMemo(
+    () => filterSessions(sessions, query, category),
+    [sessions, query, category],
+  );
 
   const openSession = useCallback(
     (sessionId: number) => navigation.navigate('SessionDetails', { sessionId }),
@@ -27,11 +45,9 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
     [openSession],
   );
 
+  if (isLoading) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+
   const isFiltering = query !== '' || category !== 'All';
-  const clear = () => {
-    setQuery('');
-    setCategory('All');
-  };
 
   return (
     <View style={styles.container}>
@@ -84,6 +100,7 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  loading: { marginTop: 40 },
   searchRow: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 8, gap: 8 },
   search: {
     flex: 1,

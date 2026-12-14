@@ -3,26 +3,27 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } f
 
 import FormField from '@/components/FormField';
 import PrimaryButton from '@/components/PrimaryButton';
-import { SESSIONS } from '@/data/sessions';
+import { useSessions } from '@/hooks/useSessions';
 import type { BookSessionProps } from '@/navigation/types';
 import { colors } from '@/theme/colors';
 import { hasErrors, validateBooking, type BookingErrors } from '@/utils/validation';
 
 export default function BookSessionScreen({ route, navigation }: BookSessionProps) {
   const { sessionId } = route.params;
-  const session = SESSIONS.find((s) => s.id === sessionId);
+  const { data: sessions, isLoading } = useSessions();
+  const session = sessions.find((s) => s.id === sessionId);
 
   const [studentId, setStudentId] = useState('');
   const [topic, setTopic] = useState('');
   const [errors, setErrors] = useState<BookingErrors>({});
 
+  if (isLoading) return null;
   if (!session) return <Text>This session was not found.</Text>;
 
   const handleSubmit = () => {
     const found = validateBooking(studentId, topic);
     setErrors(found);
     if (hasErrors(found)) return;
-    // Stage 1: only a confirmation. Stage 4 saves it to Supabase.
     Alert.alert('Booked!', `You are booked for ${session.subject}.`);
     navigation.goBack();
   };

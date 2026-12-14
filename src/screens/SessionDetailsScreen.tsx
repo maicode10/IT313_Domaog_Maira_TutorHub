@@ -2,18 +2,20 @@ import { useLayoutEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import PrimaryButton from '@/components/PrimaryButton';
-import { SESSIONS } from '@/data/sessions';
+import { useSessions } from '@/hooks/useSessions';
 import type { SessionDetailsProps } from '@/navigation/types';
 import { colors } from '@/theme/colors';
 
 export default function SessionDetailsScreen({ route, navigation }: SessionDetailsProps) {
   const { sessionId } = route.params; // only the id comes through the route
-  const session = SESSIONS.find((s) => s.id === sessionId);
+  const { data: sessions, isLoading } = useSessions();
+  const session = sessions.find((s) => s.id === sessionId);
 
   useLayoutEffect(() => {
     if (session) navigation.setOptions({ title: session.subject });
   }, [navigation, session]);
 
+  if (isLoading) return null;
   if (!session) return <Text style={styles.description}>This session was not found.</Text>;
 
   return (
