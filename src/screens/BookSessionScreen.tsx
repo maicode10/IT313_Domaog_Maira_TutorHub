@@ -3,15 +3,14 @@ import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } f
 
 import FormField from '@/components/FormField';
 import PrimaryButton from '@/components/PrimaryButton';
-import { useSessions } from '@/hooks/useSessions';
+import { useSession } from '@/hooks/useSessions';
 import type { BookSessionProps } from '@/navigation/types';
 import { colors } from '@/theme/colors';
 import { hasErrors, validateBooking, type BookingErrors } from '@/utils/validation';
 
 export default function BookSessionScreen({ route, navigation }: BookSessionProps) {
   const { sessionId } = route.params;
-  const { data: sessions, isLoading } = useSessions();
-  const session = sessions.find((s) => s.id === sessionId);
+  const { data: session, isLoading } = useSession(sessionId);
 
   const [studentId, setStudentId] = useState('');
   const [topic, setTopic] = useState('');

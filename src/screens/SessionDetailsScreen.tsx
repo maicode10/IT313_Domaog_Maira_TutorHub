@@ -2,14 +2,13 @@ import { useLayoutEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import PrimaryButton from '@/components/PrimaryButton';
-import { useSessions } from '@/hooks/useSessions';
+import { useSession } from '@/hooks/useSessions';
 import type { SessionDetailsProps } from '@/navigation/types';
 import { colors } from '@/theme/colors';
 
 export default function SessionDetailsScreen({ route, navigation }: SessionDetailsProps) {
   const { sessionId } = route.params; // only the id comes through the route
-  const { data: sessions, isLoading } = useSessions();
-  const session = sessions.find((s) => s.id === sessionId);
+  const { data: session, isLoading } = useSession(sessionId);
 
   useLayoutEffect(() => {
     if (session) navigation.setOptions({ title: session.subject });

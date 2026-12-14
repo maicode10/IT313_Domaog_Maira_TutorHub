@@ -1,17 +1,9 @@
 import { useCallback, useMemo } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import FilterChip from '@/components/FilterChip';
 import SessionCard from '@/components/SessionCard';
+import StatusView from '@/components/StatusView';
 import { useSessions } from '@/hooks/useSessions';
 import type { TabScreenProps } from '@/navigation/types';
 import { useFilterStore } from '@/store/useFilterStore';
@@ -20,7 +12,8 @@ import { CATEGORIES, type TutorSession } from '@/types/tutoring';
 import { filterSessions } from '@/utils/filterSessions';
 
 export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'>) {
-  const { data: sessions, isLoading } = useSessions();
+  // Server state from TanStack Query. "= []" gives an empty list while loading.
+  const { data: sessions = [], isLoading, isError, error, refetch, isRefetching } = useSessions();
 
   const query = useFilterStore((s) => s.query);
   const category = useFilterStore((s) => s.category);
@@ -45,7 +38,16 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
     [openSession],
   );
 
-  if (isLoading) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  if (isLoading) return <StatusView mode="loading" message="Loading sessions..." />;
+  if (isError) {
+    return (
+      <StatusView
+        mode="error"
+        message={error instanceof Error ? error.message : 'Could not load sessions.'}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
 
   const isFiltering = query !== '' || category !== 'All';
 
@@ -89,8 +91,8 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
           </Text>
         }
         ListEmptyComponent={<Text style={styles.empty}>No sessions match your search.</Text>}
-        refreshing={false}
-        onRefresh={() => {}}
+        refreshing={isRefetching}
+        onRefresh={() => void refetch()}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.listContent}
       />
@@ -100,7 +102,6 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  loading: { marginTop: 40 },
   searchRow: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 8, gap: 8 },
   search: {
     flex: 1,
