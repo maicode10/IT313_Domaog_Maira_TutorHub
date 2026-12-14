@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+
+import FormField from '@/components/FormField';
+import PrimaryButton from '@/components/PrimaryButton';
+import { SESSIONS } from '@/data/sessions';
+import type { BookSessionProps } from '@/navigation/types';
+import { colors } from '@/theme/colors';
+import { hasErrors, validateBooking, type BookingErrors } from '@/utils/validation';
+
+export default function BookSessionScreen({ route, navigation }: BookSessionProps) {
+  const { sessionId } = route.params;
+  const session = SESSIONS.find((s) => s.id === sessionId);
+
+  const [studentId, setStudentId] = useState('');
+  const [topic, setTopic] = useState('');
+  const [errors, setErrors] = useState<BookingErrors>({});
+
+  if (!session) return <Text>This session was not found.</Text>;
+
+  const handleSubmit = () => {
+    const found = validateBooking(studentId, topic);
+    setErrors(found);
+    if (hasErrors(found)) return;
+    // Stage 1: only a confirmation. Stage 4 saves it to Supabase.
+    Alert.alert('Booked!', `You are booked for ${session.subject}.`);
+    navigation.goBack();
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+    >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text style={styles.title}>{session.subject}</Text>
+        <Text style={styles.subtitle}>
+          {session.day} {session.start_time}–{session.end_time} · {session.room}
+        </Text>
+
+        <FormField
+          label="Student ID"
+          placeholder="10 digits, e.g. 2024123456"
+          value={studentId}
+          onChangeText={setStudentId}
+          keyboardType="number-pad"
+          maxLength={10}
+          error={errors.studentId}
+        />
+        <FormField
+          label="Topic"
+          placeholder="What do you need help with?"
+          value={topic}
+          onChangeText={setTopic}
+          error={errors.topic}
+        />
+
+        <PrimaryButton title="Book session" onPress={handleSubmit} />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: colors.background },
+  content: { padding: 20, paddingBottom: 40 },
+  title: { fontSize: 22, fontWeight: '800', color: colors.text },
+  subtitle: { color: colors.primary, fontWeight: '600', marginTop: 2, marginBottom: 18 },
+});
