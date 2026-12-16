@@ -1,16 +1,21 @@
-import { NavigationContainer } from '@react-navigation/native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import AppStack from '@/navigation/AppStack';
+import { AuthProvider } from '@/context/AuthContext';
+import RootNavigator from '@/navigation/RootNavigator';
 import { queryClient } from '@/services/queryClient';
+
+// App.tsx holds ONLY the providers and the root navigator (F1).
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <NavigationContainer>
-        <AppStack />
-        <StatusBar style="light" />
-      </NavigationContainer>
-    </QueryClientProvider>
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RootNavigator />
+          <StatusBar style="light" />
+        </AuthProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 }
