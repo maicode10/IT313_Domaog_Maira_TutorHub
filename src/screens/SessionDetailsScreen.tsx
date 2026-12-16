@@ -1,13 +1,21 @@
 
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import PrimaryButton from '@/components/PrimaryButton';
 import StatusView from '@/components/StatusView';
-import { useBookings, useCancelBooking } from '@/hooks/useBookings';
+import { useBookings, useCancelBooking, useCheckIn } from '@/hooks/useBookings';
 import { useSession } from '@/hooks/useSessions';
 import type { SessionDetailsProps } from '@/navigation/types';
+import {
+  cancelReminder,
+  getCurrentPosition,
+  openAppSettings,
+  scheduleReminder,
+} from '@/services/device';
+import { useReminderStore } from '@/store/useReminderStore';
 import { colors } from '@/theme/colors';
+import { CHECK_IN_RADIUS_M, distanceM } from '@/utils/distance';
 
 export default function SessionDetailsScreen({ route, navigation }: SessionDetailsProps) {
   const { sessionId } = route.params;
@@ -16,6 +24,12 @@ export default function SessionDetailsScreen({ route, navigation }: SessionDetai
 
   const booking = bookings.find((b) => b.session_id === sessionId);
   const cancelMutation = useCancelBooking();
+  const checkInMutation = useCheckIn();
+  const [locating, setLocating] = useState(false);
+
+  const reminderId = useReminderStore((s) => s.reminders[sessionId]);
+  const addReminder = useReminderStore((s) => s.addReminder);
+  const removeReminder = useReminderStore((s) => s.removeReminder);
 
   useLayoutEffect(() => {
     if (session) navigation.setOptions({ title: session.subject });
@@ -28,6 +42,85 @@ export default function SessionDetailsScreen({ route, navigation }: SessionDetai
   if (!session) {
     return <StatusView mode="error" message="This session was not found." />;
   }
+
+  const handleCheckIn = async () => {
+    if (!booking) return;
+
+    setLocating(true);
+
+    try {
+      const position = await getCurrentPosition();
+
+      if (position.status === 'denied') {
+        Alert.alert(
+          'Location is off',
+          'TutorHub needs your location to confirm you are at the room.',
+          position.canAskAgain
+            ? [{ text: 'OK' }]
+            : [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Open Settings', onPress: openAppSettings },
+              ],
+        );
+        return;
+      }
+
+      const meters = distanceM(
+        position.lat,
+        position.lng,
+        session.lat,
+        session.lng,
+      );
+
+      if (meters > CHECK_IN_RADIUS_M) {
+        Alert.alert(
+          'Too far from the room',
+          `You are about ${Math.round(meters)} m away. Move within ${CHECK_IN_RADIUS_M} m of ${session.room} to check in.`,
+        );
+        return;
+      }
+
+      checkInMutation.mutate(booking.id, {
+        onSuccess: () =>
+          Alert.alert('Checked in', `Enjoy your ${session.subject} session!`),
+        onError: (e) => Alert.alert('Check-in failed', e.message),
+      });
+    } catch {
+      Alert.alert(
+        'Location error',
+        'We could not read your location. Please try again.',
+      );
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const handleReminder = async () => {
+    // A second tap cancels the reminder.
+    if (reminderId) {
+      await cancelReminder(reminderId);
+      removeReminder(sessionId);
+      Alert.alert('Reminder canceled');
+      return;
+    }
+
+    const id = await scheduleReminder(session.subject, session.room);
+
+    if (id === null) {
+      Alert.alert(
+        'Notifications are off',
+        'Allow notifications to get session reminders.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: openAppSettings },
+        ],
+      );
+      return;
+    }
+
+    addReminder(sessionId, id);
+    Alert.alert('Reminder set', 'You will get a reminder in a few seconds.');
+  };
 
   const handleCancel = () => {
     if (!booking) return;
@@ -72,12 +165,28 @@ export default function SessionDetailsScreen({ route, navigation }: SessionDetai
       <Text style={styles.description}>{session.description}</Text>
 
       {booking ? (
-        <PrimaryButton
-          title="Cancel booking"
-          variant="danger"
-          onPress={handleCancel}
-          loading={cancelMutation.isPending}
-        />
+        <>
+          {!booking.checked_in && (
+            <PrimaryButton
+              title="Check in"
+              onPress={() => void handleCheckIn()}
+              loading={locating || checkInMutation.isPending}
+            />
+          )}
+
+          <PrimaryButton
+            title={reminderId ? 'Cancel reminder' : 'Remind me'}
+            variant="outline"
+            onPress={() => void handleReminder()}
+          />
+
+          <PrimaryButton
+            title="Cancel booking"
+            variant="danger"
+            onPress={handleCancel}
+            loading={cancelMutation.isPending}
+          />
+        </>
       ) : (
         <PrimaryButton
           title="Book this session"
