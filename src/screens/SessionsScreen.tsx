@@ -1,9 +1,19 @@
+
 import { useCallback, useMemo } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 
 import FilterChip from '@/components/FilterChip';
 import SessionCard from '@/components/SessionCard';
 import StatusView from '@/components/StatusView';
+import { useBookings } from '@/hooks/useBookings';
 import { useSessions } from '@/hooks/useSessions';
 import type { TabScreenProps } from '@/navigation/types';
 import { useFilterStore } from '@/store/useFilterStore';
@@ -12,8 +22,18 @@ import { CATEGORIES, type TutorSession } from '@/types/tutoring';
 import { filterSessions } from '@/utils/filterSessions';
 
 export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'>) {
-  // Server state from TanStack Query. "= []" gives an empty list while loading.
-  const { data: sessions = [], isLoading, isError, error, refetch, isRefetching } = useSessions();
+  // Load sessions from Supabase.
+  const {
+    data: sessions = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isRefetching,
+  } = useSessions();
+
+  // Load the signed-in user's bookings.
+  const { data: bookings = [] } = useBookings();
 
   const query = useFilterStore((s) => s.query);
   const category = useFilterStore((s) => s.category);
@@ -26,6 +46,12 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
     [sessions, query, category],
   );
 
+  // Store booked session IDs for quick checking.
+  const bookedIds = useMemo(
+    () => new Set(bookings.map((b) => b.session_id)),
+    [bookings],
+  );
+
   const openSession = useCallback(
     (sessionId: number) => navigation.navigate('SessionDetails', { sessionId }),
     [navigation],
@@ -33,12 +59,19 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
 
   const renderItem = useCallback(
     ({ item }: { item: TutorSession }) => (
-      <SessionCard session={item} booked={false} onPress={openSession} />
+      <SessionCard
+        session={item}
+        booked={bookedIds.has(item.id)}
+        onPress={openSession}
+      />
     ),
-    [openSession],
+    [bookedIds, openSession],
   );
 
-  if (isLoading) return <StatusView mode="loading" message="Loading sessions..." />;
+  if (isLoading) {
+    return <StatusView mode="loading" message="Loading sessions..." />;
+  }
+
   if (isError) {
     return (
       <StatusView
@@ -63,6 +96,7 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
           style={styles.search}
           autoCorrect={false}
         />
+
         {isFiltering && (
           <Pressable accessibilityRole="button" onPress={clear} style={styles.clear}>
             <Text style={styles.clearText}>Clear</Text>
@@ -77,7 +111,12 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
         style={styles.chipBar}
       >
         {CATEGORIES.map((c) => (
-          <FilterChip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+          <FilterChip
+            key={c}
+            label={c}
+            selected={category === c}
+            onPress={() => setCategory(c)}
+          />
         ))}
       </ScrollView>
 
@@ -90,7 +129,9 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
             {filtered.length} {filtered.length === 1 ? 'session' : 'sessions'}
           </Text>
         }
-        ListEmptyComponent={<Text style={styles.empty}>No sessions match your search.</Text>}
+        ListEmptyComponent={
+          <Text style={styles.empty}>No sessions match your search.</Text>
+        }
         refreshing={isRefetching}
         onRefresh={() => void refetch()}
         keyboardShouldPersistTaps="handled"
@@ -102,7 +143,13 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  searchRow: { flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 8, gap: 8 },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    paddingBottom: 8,
+    gap: 8,
+  },
   search: {
     flex: 1,
     backgroundColor: colors.surface,
@@ -117,8 +164,23 @@ const styles = StyleSheet.create({
   clear: { paddingHorizontal: 10, paddingVertical: 8 },
   clearText: { color: colors.primary, fontWeight: '700' },
   chipBar: { flexGrow: 0, flexShrink: 0 },
-  chips: { paddingHorizontal: 16, gap: 8, paddingBottom: 8, alignItems: 'center' },
-  count: { marginHorizontal: 16, marginVertical: 8, color: colors.muted, fontWeight: '600' },
-  empty: { textAlign: 'center', marginTop: 40, color: colors.muted, fontSize: 15 },
+  chips: {
+    paddingHorizontal: 16,
+    gap: 8,
+    paddingBottom: 8,
+    alignItems: 'center',
+  },
+  count: {
+    marginHorizontal: 16,
+    marginVertical: 8,
+    color: colors.muted,
+    fontWeight: '600',
+  },
+  empty: {
+    textAlign: 'center',
+    marginTop: 40,
+    color: colors.muted,
+    fontSize: 15,
+  },
   listContent: { paddingBottom: 24 },
 });

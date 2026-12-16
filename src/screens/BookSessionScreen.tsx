@@ -1,8 +1,11 @@
+
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
 import FormField from '@/components/FormField';
 import PrimaryButton from '@/components/PrimaryButton';
+import StatusView from '@/components/StatusView';
+import { useBookSession } from '@/hooks/useBookings';
 import { useSession } from '@/hooks/useSessions';
 import type { BookSessionProps } from '@/navigation/types';
 import { colors } from '@/theme/colors';
@@ -10,21 +13,39 @@ import { hasErrors, validateBooking, type BookingErrors } from '@/utils/validati
 
 export default function BookSessionScreen({ route, navigation }: BookSessionProps) {
   const { sessionId } = route.params;
-  const { data: session, isLoading } = useSession(sessionId);
+  const { data: session } = useSession(sessionId);
+  const bookMutation = useBookSession();
 
   const [studentId, setStudentId] = useState('');
   const [topic, setTopic] = useState('');
   const [errors, setErrors] = useState<BookingErrors>({});
+  const [serverError, setServerError] = useState('');
 
-  if (isLoading) return null;
-  if (!session) return <Text>This session was not found.</Text>;
+  if (!session) {
+    return <StatusView mode="error" message="This session was not found." />;
+  }
 
   const handleSubmit = () => {
     const found = validateBooking(studentId, topic);
     setErrors(found);
+    setServerError('');
+
     if (hasErrors(found)) return;
-    Alert.alert('Booked!', `You are booked for ${session.subject}.`);
-    navigation.goBack();
+
+    bookMutation.mutate(
+      {
+        session_id: session.id,
+        student_id: studentId.trim(),
+        topic: topic.trim(),
+      },
+      {
+        onSuccess: () => {
+          Alert.alert('Booked!', `You are booked for ${session.subject}.`);
+          navigation.goBack();
+        },
+        onError: (e) => setServerError(e.message),
+      },
+    );
   };
 
   return (
@@ -35,6 +56,7 @@ export default function BookSessionScreen({ route, navigation }: BookSessionProp
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{session.subject}</Text>
+
         <Text style={styles.subtitle}>
           {session.day} {session.start_time}–{session.end_time} · {session.room}
         </Text>
@@ -48,6 +70,7 @@ export default function BookSessionScreen({ route, navigation }: BookSessionProp
           maxLength={10}
           error={errors.studentId}
         />
+
         <FormField
           label="Topic"
           placeholder="What do you need help with?"
@@ -56,7 +79,13 @@ export default function BookSessionScreen({ route, navigation }: BookSessionProp
           error={errors.topic}
         />
 
-        <PrimaryButton title="Book session" onPress={handleSubmit} />
+        {serverError ? <Text style={styles.serverError}>{serverError}</Text> : null}
+
+        <PrimaryButton
+          title="Book session"
+          onPress={handleSubmit}
+          loading={bookMutation.isPending}
+        />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -67,4 +96,5 @@ const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 40 },
   title: { fontSize: 22, fontWeight: '800', color: colors.text },
   subtitle: { color: colors.primary, fontWeight: '600', marginTop: 2, marginBottom: 18 },
+  serverError: { color: colors.danger, marginBottom: 8, textAlign: 'center' },
 });
