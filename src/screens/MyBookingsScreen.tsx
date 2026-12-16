@@ -1,30 +1,31 @@
 import { useMemo } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import StatusView from '@/components/StatusView';
 import { useBookings } from '@/hooks/useBookings';
 import { useSessions } from '@/hooks/useSessions';
 import type { TabScreenProps } from '@/navigation/types';
 import { colors } from '@/theme/colors';
-import type { Booking, TutorSession } from '@/types/tutoring';
+import { groupByDay, joinBookings } from '@/utils/groupByDay';
 
-type BookedSession = { booking: Booking; session: TutorSession };
+const DAY_NAMES = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+} as const;
 
-// Stage 4 version: a plain list. Stage 5 groups it by day (F22).
+// F22 (own enhancement): bookings grouped by day, in weekday order, like a weekly planner.
 export default function MyBookingsScreen({ navigation }: TabScreenProps<'MyBookings'>) {
   const sessionsQuery = useSessions();
   const bookingsQuery = useBookings();
 
-  // Join each booking with its session so we can show the subject and time.
-  const items = useMemo(() => {
-    const sessions = sessionsQuery.data ?? [];
-    const result: BookedSession[] = [];
-    for (const booking of bookingsQuery.data ?? []) {
-      const session = sessions.find((s) => s.id === booking.session_id);
-      if (session) result.push({ booking, session });
-    }
-    return result;
-  }, [bookingsQuery.data, sessionsQuery.data]);
+  const sections = useMemo(
+    () => groupByDay(joinBookings(bookingsQuery.data ?? [], sessionsQuery.data ?? [])),
+    [bookingsQuery.data, sessionsQuery.data],
+  );
 
   if (bookingsQuery.isLoading || sessionsQuery.isLoading) {
     return <StatusView mode="loading" message="Loading your bookings..." />;
@@ -43,10 +44,13 @@ export default function MyBookingsScreen({ navigation }: TabScreenProps<'MyBooki
   }
 
   return (
-    <FlatList
+    <SectionList
       style={styles.container}
-      data={items}
+      sections={sections}
       keyExtractor={(item) => String(item.booking.id)}
+      renderSectionHeader={({ section }) => (
+        <Text style={styles.sectionHeader}>{DAY_NAMES[section.title]}</Text>
+      )}
       renderItem={({ item }) => (
         <Pressable
           accessibilityRole="button"
@@ -57,7 +61,7 @@ export default function MyBookingsScreen({ navigation }: TabScreenProps<'MyBooki
           <View style={styles.rowBody}>
             <Text style={styles.subject}>{item.session.subject}</Text>
             <Text style={styles.meta}>
-              {item.session.day} {item.session.start_time}–{item.session.end_time} · {item.session.room}
+              {item.session.start_time}–{item.session.end_time} · {item.session.room}
             </Text>
           </View>
           {item.booking.checked_in && <Text style={styles.checked}>Checked in</Text>}
@@ -69,6 +73,7 @@ export default function MyBookingsScreen({ navigation }: TabScreenProps<'MyBooki
       refreshing={bookingsQuery.isRefetching}
       onRefresh={() => void bookingsQuery.refetch()}
       contentContainerStyle={styles.content}
+      stickySectionHeadersEnabled={false}
     />
   );
 }
@@ -76,6 +81,14 @@ export default function MyBookingsScreen({ navigation }: TabScreenProps<'MyBooki
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16, paddingBottom: 32 },
+  sectionHeader: {
+    marginTop: 12,
+    marginBottom: 6,
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.primaryDark,
+    textTransform: 'uppercase',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
