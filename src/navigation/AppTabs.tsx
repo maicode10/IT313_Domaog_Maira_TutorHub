@@ -2,11 +2,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { ComponentProps } from 'react';
-import { Text } from 'react-native';
 
 import { useBookings } from '@/hooks/useBookings';
 import type { AppTabParamList } from '@/navigation/types';
 import MyBookingsScreen from '@/screens/MyBookingsScreen';
+import ProfileScreen from '@/screens/ProfileScreen';
 import SessionsScreen from '@/screens/SessionsScreen';
 import { colors } from '@/theme/colors';
 
@@ -19,8 +19,6 @@ const ICONS: Record<keyof AppTabParamList, IconName> = {
   MyBookings: 'calendar-outline',
   Profile: 'person-circle-outline',
 };
-
-const ProfilePlaceholder = () => <Text>Profile comes in Stage 4.</Text>;
 
 export default function AppTabs() {
   const { data: bookings } = useBookings();
@@ -39,7 +37,10 @@ export default function AppTabs() {
         ),
       })}
     >
-      <Tab.Screen name="Sessions" component={SessionsScreen} />
+      <Tab.Screen
+        name="Sessions"
+        component={SessionsScreen}
+      />
 
       <Tab.Screen
         name="MyBookings"
@@ -54,7 +55,10 @@ export default function AppTabs() {
         }}
       />
 
-      <Tab.Screen name="Profile" component={ProfilePlaceholder} />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileScreen}
+      />
     </Tab.Navigator>
   );
 }
