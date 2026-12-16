@@ -1,25 +1,49 @@
 
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { useMemo, useState } from 'react';
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import FormField from '@/components/FormField';
 import PrimaryButton from '@/components/PrimaryButton';
 import StatusView from '@/components/StatusView';
-import { useBookSession } from '@/hooks/useBookings';
-import { useSession } from '@/hooks/useSessions';
+import { useBookSession, useBookings } from '@/hooks/useBookings';
+import { useSessions } from '@/hooks/useSessions';
 import type { BookSessionProps } from '@/navigation/types';
 import { colors } from '@/theme/colors';
+import { hasConflict } from '@/utils/hasConflict';
 import { hasErrors, validateBooking, type BookingErrors } from '@/utils/validation';
 
 export default function BookSessionScreen({ route, navigation }: BookSessionProps) {
   const { sessionId } = route.params;
-  const { data: session } = useSession(sessionId);
+
+  const { data: sessions = [] } = useSessions();
+  const { data: bookings = [] } = useBookings();
+
   const bookMutation = useBookSession();
 
   const [studentId, setStudentId] = useState('');
   const [topic, setTopic] = useState('');
   const [errors, setErrors] = useState<BookingErrors>({});
   const [serverError, setServerError] = useState('');
+
+  const session = sessions.find((s) => s.id === sessionId);
+
+  // F21: Compare this session with the ones already booked.
+  const conflict = useMemo(() => {
+    if (!session) return null;
+
+    const bookedIds = new Set(bookings.map((b) => b.session_id));
+    const booked = sessions.filter((s) => bookedIds.has(s.id));
+
+    return hasConflict(session, booked);
+  }, [session, sessions, bookings]);
 
   if (!session) {
     return <StatusView mode="error" message="This session was not found." />;
@@ -61,6 +85,16 @@ export default function BookSessionScreen({ route, navigation }: BookSessionProp
           {session.day} {session.start_time}–{session.end_time} · {session.room}
         </Text>
 
+        {conflict && (
+          <View style={styles.warning}>
+            <Text style={styles.warningTitle}>Schedule conflict</Text>
+            <Text style={styles.warningText}>
+              This overlaps with {conflict.subject} ({conflict.day} {conflict.start_time}–
+              {conflict.end_time}).
+            </Text>
+          </View>
+        )}
+
         <FormField
           label="Student ID"
           placeholder="10 digits, e.g. 2024123456"
@@ -82,7 +116,7 @@ export default function BookSessionScreen({ route, navigation }: BookSessionProp
         {serverError ? <Text style={styles.serverError}>{serverError}</Text> : null}
 
         <PrimaryButton
-          title="Book session"
+          title={conflict ? 'Book anyway' : 'Book session'}
           onPress={handleSubmit}
           loading={bookMutation.isPending}
         />
@@ -97,4 +131,12 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '800', color: colors.text },
   subtitle: { color: colors.primary, fontWeight: '600', marginTop: 2, marginBottom: 18 },
   serverError: { color: colors.danger, marginBottom: 8, textAlign: 'center' },
+  warning: {
+    backgroundColor: colors.warningLight,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 16,
+  },
+  warningTitle: { fontWeight: '700', color: colors.warning },
+  warningText: { color: colors.warning, marginTop: 2 },
 });

@@ -20,6 +20,7 @@ import { useFilterStore } from '@/store/useFilterStore';
 import { colors } from '@/theme/colors';
 import { CATEGORIES, type TutorSession } from '@/types/tutoring';
 import { filterSessions } from '@/utils/filterSessions';
+import { hasConflict } from '@/utils/hasConflict';
 
 export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'>) {
   // Load sessions from Supabase.
@@ -52,6 +53,20 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
     [bookings],
   );
 
+  // F21: Find unbooked sessions that overlap with existing bookings.
+  const conflictIds = useMemo(() => {
+    const booked = sessions.filter((s) => bookedIds.has(s.id));
+    const ids = new Set<number>();
+
+    for (const s of sessions) {
+      if (!bookedIds.has(s.id) && hasConflict(s, booked)) {
+        ids.add(s.id);
+      }
+    }
+
+    return ids;
+  }, [sessions, bookedIds]);
+
   const openSession = useCallback(
     (sessionId: number) => navigation.navigate('SessionDetails', { sessionId }),
     [navigation],
@@ -62,10 +77,11 @@ export default function SessionsScreen({ navigation }: TabScreenProps<'Sessions'
       <SessionCard
         session={item}
         booked={bookedIds.has(item.id)}
+        conflict={conflictIds.has(item.id)}
         onPress={openSession}
       />
     ),
-    [bookedIds, openSession],
+    [bookedIds, conflictIds, openSession],
   );
 
   if (isLoading) {
