@@ -22,7 +22,10 @@
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION"
       ],
-      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.SYSTEM_ALERT_WINDOW"],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -58,6 +61,11 @@
           "color": "#6D28D9"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "547e6c7f-88b1-4bd9-ab58-a2b76f7b24cd"
+      }
+    }
   }
 }

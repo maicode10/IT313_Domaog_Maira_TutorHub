@@ -69,6 +69,33 @@ export function setupNotifications(): void {
 
 const REMINDER_CHANNEL = 'reminders';
 
+// Creates the Android channel once. Returns false if the phone refused,
+// so the reminder can still be sent on the default channel.
+let channelReady: boolean | null = null;
+
+async function ensureReminderChannel(): Promise<boolean> {
+  if (Platform.OS !== 'android') return true;
+  if (channelReady !== null) return channelReady;
+
+  try {
+    await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
+      name: 'Session reminders',
+      description: 'Reminders for your tutoring sessions',
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#6D28D9',
+      enableVibrate: true,
+      showBadge: false,
+    });
+    channelReady = true;
+  } catch (e) {
+    console.warn('Could not create reminder channel, using default:', e);
+    channelReady = false;
+  }
+  return channelReady;
+}
+
 // Returns the notification id, or null when permission was refused.
 export async function scheduleReminder(
   subject: string,
@@ -78,22 +105,18 @@ export async function scheduleReminder(
   const permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) return null;
 
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
-      name: 'Session reminders',
-      importance: Notifications.AndroidImportance.HIGH,
-    });
-  }
+  const useChannel = await ensureReminderChannel();
 
   return Notifications.scheduleNotificationAsync({
     content: {
       title: 'Tutoring reminder',
       body: `${subject} is coming up in ${room}.`,
+      sound: 'default',
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
       seconds,
-      channelId: REMINDER_CHANNEL,
+      ...(useChannel && Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL } : {}),
     },
   });
 }
