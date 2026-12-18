@@ -189,7 +189,7 @@ The tests are in `src/__tests__/`:
 1. **Reproduce:** I logged in and opened the Sessions tab. Instead of the list, it showed the error view, and the Expo console said `SUPABASE ERROR: permission denied for table sessions` with code `42501`.
 2. **Locate:** The error was printed from `fetchSessions` in `src/services/sessionsApi.ts`. The query itself was just `select('*')` from `sessions`, so the app code was fine. Code `42501` is a Postgres permission error, so I knew the problem was in Supabase, not in the app.
 3. **Explain:** My table had an RLS policy that allowed reading, but the `authenticated` role had no basic `GRANT` on the table. Postgres checks the grant first, so it blocked the request before the RLS policy was even used.
-4. **Fix:** In the Supabase SQL Editor I granted `select, insert, update, delete` on the tables to `authenticated`, kept RLS turned on, and kept the policies. I reloaded the app and the Sessions list loaded. I also added the grants to `supabase/schema.sql` so a fresh database works the first time. Commit: `Fix permission denied on sessions table`.
+4. **Fix:** In the Supabase SQL Editor I granted `select, insert, update, delete` on the tables to `authenticated`, kept RLS turned on, and kept the policies. I reloaded the app and the Sessions list loaded. Commit: `Fix Supabase sessions table read permission`. I also saved the grants in `supabase/schema.sql` so a fresh database works the first time. Commit: `Save the table grants in schema.sql`.
 
 ---
 

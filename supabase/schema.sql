@@ -64,3 +64,10 @@ values
    'Logic, sets, and proofs with step-by-step solutions.'),
   ('Database Systems', 'Ivan Garcia, BSIT 4', 'Programming', 'Sat', '08:00', '10:00', 'ICT Building, Lab 3', 8.4542, 124.6319, 7, '#DC2626',
    'ER diagrams, normalization, and SQL queries for your project.');
+
+-- Fix for "permission denied for table sessions" (42501):
+-- the authenticated role needs table grants before RLS policies apply.
+grant usage on schema public to anon, authenticated;
+grant select on public.sessions to anon, authenticated;
+grant select, insert, update, delete on public.bookings to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
